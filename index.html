@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Constraint Solver</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1e1e1e;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        header h1 {
+            font-size: 2.7rem;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 0.15rem;
+        }
+
+        header p {
+            font-size: 1.2rem;
+            margin-top: 10px;
+            color: #cccccc;
+            max-width: 800px;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        main {
+            width: 85%;
+            max-width: 900px;
+        }
+
+        .control-panel {
+            margin-bottom: 20px;
+            padding: 20px;
+            border: 2px solid #ffffff;
+            border-radius: 10px;
+            background: #2a2a2a;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-panel h2 {
+            margin-bottom: 10px;
+            font-size: 1.6rem;
+        }
+
+        .control-panel label {
+            display: block;
+            margin: 10px 0;
+            font-size: 1.2rem;
+        }
+
+        .control-panel input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.1rem;
+            border: 2px solid #ffffff;
+            border-radius: 5px;
+            background: #1a1a1a;
+            color: #ffffff;
+            transition: border-color 0.3s;
+        }
+
+        .control-panel input[type="text"]:focus {
+            border-color: #4b9dd9;
+            outline: none;
+        }
+
+        .control-panel button {
+            display: inline-block;
+            padding: 10px 20px;
+            font-size: 1.1rem;
+            border: 2px solid #ffffff;
+            background: #000000;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 0.1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        .control-panel button:hover {
+            background: #222222;
+            transform: scale(1.05);
+        }
+
+        .constraints {
+            margin-top: 20px;
+            padding: 20px;
+            border: 2px solid #ffffff;
+            border-radius: 10px;
+            background: #2a2a2a;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .constraints ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .constraints ul li {
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            background: #1a1a1a;
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+
+        .solver-visualization {
+            margin-top: 20px;
+            padding: 20px;
+            border: 2px solid #ffffff;
+            border-radius: 10px;
+            background: #2a2a2a;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            min-height: 250px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .solver-visualization h2 {
+            font-size: 1.6rem;
+        }
+
+        .solver-visualization .legend {
+            margin-top: 10px;
+            font-size: 1rem;
+            background-color: #1a1a1a;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ffffff;
+            color: #cccccc;
+        }
+
+        canvas {
+            border: 1px solid #ffffff;
+            background: #1a1a1a;
+            margin-top: 10px;
+        }
+
+        .solver-visualization .output {
+            white-space: pre-wrap;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.1rem;
+            line-height: 1.5;
+            padding: 10px;
+            border-radius: 5px;
+            background: #1a1a1a;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>System Design Constraint Solver</h1>
+        <p>
+            Welcome to the System Design Constraint Solver. This tool allows you to input logical constraints, visualize the solving process in real-time, and determine if the constraints are satisfiable using the DPLL algorithm.
+            <br>To get started, enter a constraint (e.g., "A OR NOT B") in the text box, click "Add Constraint," and then press "Solve."
+        </p>
+    </header>
+
+    <main>
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <h2>Input Constraints</h2>
+            <label for="constraint-input">Enter constraint (e.g., A OR NOT B):</label>
+            <input id="constraint-input" type="text" placeholder="Type your constraint here...">
+            <button id="add-constraint-btn">Add Constraint</button>
+
+            <h2>Actions</h2>
+            <button id="solve-btn">Solve</button>
+        </div>
+
+        <!-- Constraints List -->
+        <div class="constraints">
+            <h2>Current Constraints</h2>
+            <ul id="constraints-list">
+                <!-- Populated dynamically -->
+            </ul>
+        </div>
+
+        <!-- Solver Visualization -->
+        <div class="solver-visualization">
+            <h2>Solving Process Visualization</h2>
+            <div class="legend">Legend: Blue rectangles represent clauses. Text within the rectangles indicates the literals in the clause. The bottom section shows the current variable assignments.</div>
+            <canvas id="solver-canvas" width="800" height="400"></canvas>
+            <div class="output" id="solver-output">No process yet. Click "Solve" to start.</div>
+        </div>
+    </main>
+
+    <script>
+        // State
+        const state = {
+            constraints: ['A OR NOT B', 'NOT A OR C'], // Preloaded example constraints
+            solver: null,
+            solvingSteps: []
+        };
+
+        // DOM Elements
+        const constraintInput = document.getElementById('constraint-input');
+        const addConstraintBtn = document.getElementById('add-constraint-btn');
+        const constraintsList = document.getElementById('constraints-list');
+        const solveBtn = document.getElementById('solve-btn');
+        const solverOutput = document.getElementById('solver-output');
+        const solverCanvas = document.getElementById('solver-canvas');
+        const ctx = solverCanvas.getContext('2d');
+
+        // Render Constraints List
+        function renderConstraints() {
+            constraintsList.innerHTML = '';
+            state.constraints.forEach((constraint, index) => {
+                const li = document.createElement('li');
+                li.textContent = `${index + 1}. ${constraint}`;
+                li.role = 'listitem';
+                li.setAttribute('aria-label', `Constraint ${index + 1}`);
+                constraintsList.appendChild(li);
+            });
+        }
+
+        // Clear and render the visualization canvas
+        function clearCanvas() {
+            ctx.clearRect(0, 0, solverCanvas.width, solverCanvas.height);
+        }
+
+        function renderVisualization(stepIndex) {
+            clearCanvas();
+            const step = state.solvingSteps[stepIndex];
+
+            if (!step) return;
+
+            // Render clauses as rectangles with literals inside
+            step.clauses.forEach((clause, i) => {
+                const x = 50;
+                const y = 50 + i * 40;
+                ctx.fillStyle = '#4b9dd9';
+                ctx.fillRect(x, y, 700, 30);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '14px Arial';
+                ctx.fillText(`Clause ${i + 1}: ${clause}`, x + 10, y + 20);
+            });
+
+            // Render assignments
+            const assignmentsText = `Assignments: ${JSON.stringify(step.assignments)}`;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(assignmentsText, 50, solverCanvas.height - 30);
+        }
+
+        // Add Constraint Handler
+        addConstraintBtn.addEventListener('click', () => {
+            const constraint = constraintInput.value.trim();
+            if (constraint) {
+                state.constraints.push(constraint);
+                constraintInput.value = '';
+                renderConstraints();
+            } else {
+                alert('Please enter a valid constraint.');
+            }
+        });
+
+        // Solve Handler
+        solveBtn.addEventListener('click', () => {
+            if (state.constraints.length === 0) {
+                solverOutput.textContent = 'No constraints to solve.';
+                return;
+            }
+
+            solverOutput.textContent = 'Solving in progress...';
+            state.solver = new window.DPLLSolver();
+
+            // Add constraints to the solver
+            state.constraints.forEach(constraint => {
+                const literals = constraint.split(' OR ').map(literal => literal.trim());
+                state.solver.addClause(literals);
+            });
+
+            state.solvingSteps = [];
+
+            // Modified solve function with visualization steps
+            const solvingSteps = [];
+            const originalUnitPropagation = state.solver.unitPropagation.bind(state.solver);
+
+            state.solver.unitPropagation = function () {
+                const result = originalUnitPropagation();
+                solvingSteps.push({
+                    clauses: state.solver.clauses.map(c => Array.from(c.literals).join(' OR ')),
+                    assignments: { ...state.solver.assignment }
+                });
+                return result;
+            };
+
+            const isSatisfiable = state.solver.solve();
+
+            // Update the global solvingSteps to use for animation
+            state.solvingSteps = solvingSteps;
+
+            // Visualize solving process step by step
+            let stepIndex = 0;
+            function animateSteps() {
+                if (stepIndex < state.solvingSteps.length) {
+                    renderVisualization(stepIndex);
+                    stepIndex++;
+                    requestAnimationFrame(animateSteps);
+                } else {
+                    solverOutput.textContent = isSatisfiable ? 'Solution: SATISFIABLE' : 'Solution: UNSATISFIABLE';
+                }
+            }
+
+            animateSteps();
+        });
+
+        // Initial Render
+        renderConstraints();
+        document.addEventListener('DOMContentLoaded', () => {
+            renderVisualization(0); // Render the initial state
+        });
+    </script>
+</body>
+</html>
